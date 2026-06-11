@@ -27,13 +27,19 @@ git clone https://github.com/<你的用户名>/promotion-review-scheduler.git ~/
 
 ### 1. 安装 lark-cli
 
-在 QoderWork 里执行任意 lark 命令时会自动提示安装，或手动安装：
-
 ```bash
-npx @anthropic/lark-cli@latest install
+npx @larksuite/cli@latest install
 ```
 
-### 2. 授权所需权限
+### 2. 配置飞书应用
+
+```bash
+lark-cli config init
+```
+
+按提示完成应用配置（需要飞书应用的 App ID 和 App Secret）。
+
+### 3. 授权所需权限
 
 运行以下命令，按提示扫码授权：
 
@@ -41,14 +47,14 @@ npx @anthropic/lark-cli@latest install
 lark-cli auth login --scope "contact:user:search,im:chat:create,im:chat:update,im:chat.members:write_only,im:message.send,calendar:calendar.free_busy:read,calendar:calendar.event:create,calendar:calendar.room:read"
 ```
 
-### 3. 飞书应用配置
+### 4. 飞书开发者后台配置
 
 确保飞书应用已开启：
 
 - **长连接模式**：应用设置 → 事件订阅 → 选择「长连接」
 - **所需权限**：在飞书开放平台为应用添加上述 scope
 
-### 4. Bohr Claw（龙虾）用户
+### 5. Bohr Claw（龙虾）用户
 
 本 Skill 兼容 Bohr Claw 等基于飞书 OpenAPI 的 CLI 工具。将命令中的 `lark-cli` 替换为 Bohr Claw 对应的命令前缀即可，其余参数和逻辑不变。
 
