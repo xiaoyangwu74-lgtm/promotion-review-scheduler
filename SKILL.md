@@ -1,18 +1,20 @@
 ---
 name: promotion-review-scheduler
-version: 3.1.0
-description: 自动化安排晋升述职排期工作流。通过飞书创建评审群聊、查询评委日程、发送展示卡片+文字回复投票、多轮协调、预定会议室并创建日程。当用户提到"述职排期"、"晋升述职"、"安排述职"、"述职评审"时触发。
-description_zh: 自动化安排晋升述职排期工作流。通过飞书创建评审群聊、查询评委日程、发送展示卡片+文字回复投票、多轮协调、预定会议室并创建日程。
+version: 4.0.0
+description: 自动化安排晋升述职排期工作流。通过飞书创建评审群聊、查询评委日程、智能推荐最优时段、发送通知并征询异议、预定会议室并创建日程。当用户提到"述职排期"、"晋升述职"、"安排述职"、"述职评审"时触发。
+description_zh: 自动化安排晋升述职排期工作流。通过飞书创建评审群聊、查询评委日程、智能推荐最优时段、发送通知并征询异议、预定会议室并创建日程。
 ---
 
 # 晋升述职排期工作流
 
-通过飞书 lark-cli 自动完成：建群 → 查日程 → 发卡片投票 → 协调时间 → 预定会议室 → 创建日程。
+通过飞书 lark-cli 自动完成：建群 → 查日程 → 推荐最优时段 → 群内通知征询异议 → 预定会议室 → 创建日程。
+
+**核心理念：** 系统智能选出一个最优时段直接推荐，评委如有异议则调整，已读未回复视为同意，高效完成排期。
 
 ## 前置条件
 
 - lark-cli（或 Bohr Claw / 龙虾等兼容 CLI 工具）已安装且 bot/user 身份均已认证
-- 所需权限 scope：`contact:user:search`、`im:chat:create`、`im:chat:update`、`im:chat.members:write_only`、`im:message.send`、`calendar:calendar.free_busy:read`、`calendar:calendar.event:create`、`calendar:calendar.room:read`
+- 所需权限 scope：`contact:user:search`、`im:chat:create`、`im:chat:update`、`im:chat.members:write_only`、`im:message.send`、`im:message:readonly`（查已读状态）、`calendar:calendar.free_busy:read`、`calendar:calendar.event:create`、`calendar:calendar.room:read`
 - 如缺权限，提示用户运行 `lark-cli auth login --scope "<缺失的scope>"` 补充
 
 ### 工具兼容说明
@@ -33,7 +35,7 @@ description_zh: 自动化安排晋升述职排期工作流。通过飞书创建�
 ```
 述职人姓名：张三
 述职人部门：技术部
-评委名单：李四、王五、赵六
+评委名单：李四，王五，赵六
 ```
 
 ### 批量模式
@@ -55,10 +57,9 @@ description_zh: 自动化安排晋升述职排期工作流。通过飞书创建�
 
 可选参数（有默认值）：
 - 述职时长：默认 45 分钟
-- 候选时段数量：默认 2-3 个
 - 搜索天数：默认未来 5 个工作日
 - 群名/日程名格式：`晋升述职-{部门}-{姓名}`
-- 参与方式选项：线上 / 线下（建议线下），线下城市：北京、上海、宜宾、杭州
+- 异议等待超时：默认 30 分钟（可配置）
 
 ## 消息格式规范
 
@@ -66,22 +67,23 @@ description_zh: 自动化安排晋升述职排期工作流。通过飞书创建�
 
 正确写法：
 ```bash
-lark-cli im +messages-send --chat-id 'oc_xxx' --as user \
+lark-cli im +messages-send --chat-id 'oc_xxx' --as bot \
   --markdown $'**第一行**\n\n**第二行**\n- 列表项1\n- 列表项2'
 ```
 
 错误写法（会显示字面 \n）：
 ```bash
-lark-cli im +messages-send --chat-id 'oc_xxx' --as user \
+lark-cli im +messages-send --chat-id 'oc_xxx' --as bot \
   --markdown '**第一行**\n\n**第二行**'
 ```
 
 ## 消息身份选择
 
 - **建群**：必须用 `--as user`（bot 无法看到用户）
-- **所有消息发送**（卡片、markdown、确认通知等）：优先用 `--as bot`，消息显示为机器人发出，更专业
-- **群管理操作**（改名等）：用 `--as user`
-- bot 需要先被拉入群才能发消息（见 Step 3）
+- **所有消息发送**（通知、跟进、确认等）：用 `--as bot`，消息显示为机器人发出，更专业
+- **群管理操作**（建群、改名等）：用 `--as user`
+- **查消息已读状态**：用 `--as bot`（仅 bot 可查）
+- bot 需要先被拉入群才能发消息和查已读（见 Step 3）
 
 ## 工作流步骤
 
@@ -90,13 +92,12 @@ lark-cli im +messages-send --chat-id 'oc_xxx' --as user \
 ```
 述职排期进度：
 - [ ] Step 1: 解析输入 & 查找评委 open_id
-- [ ] Step 2: 查询评委空闲时段，选出 2-3 个候选
-- [ ] Step 3: 创建评审群聊
-- [ ] Step 4: 发送邀请卡片（含候选时段按钮）
-- [ ] Step 5: 监听回复 & 多轮协调
-- [ ] Step 5.5: 群内确认最终方案
+- [ ] Step 2: 查询评委空闲时段，选出最优 1 个时段
+- [ ] Step 3: 创建评审群聊 & 拉入 bot
+- [ ] Step 4: 群内发送述职通知（推荐时段 + 征询异议）
+- [ ] Step 5: 监听回复 & 检查已读状态（异议处理 / 已读默认同意）
 - [ ] Step 6: 预定会议室（如有线下参与）
-- [ ] Step 7: 创建日历日程 & 通知
+- [ ] Step 7: 创建日历日程 & 群内最终通知
 ```
 
 ---
@@ -114,7 +115,7 @@ lark-cli contact +search-user --queries '李四,王五,赵六,张三' --as user 
 - 记录每位评委的 open_id（ou_ 开头），后续步骤均需
 - 将述职人也一并查找，后续创建日程需要
 
-### Step 2: 查询空闲时段
+### Step 2: 查询空闲时段 & 推荐最优时段
 
 使用 `calendar +suggestion` 查找所有评委共同空闲的时段：
 
@@ -133,10 +134,14 @@ lark-cli calendar +suggestion \
 - 仅在 09:00-12:00、14:00-18:00 工作时段内选择
 - 避开午休（12:00-14:00）
 - 优先选择下午时段（14:00-17:00）
-- 从返回结果中选 2-3 个最优时段
-- 时段按日期+时间排序展示
+- **从返回结果中选 1 个最优时段**（优先选最早的工作日时段）
+- 同时保留 1-2 个备选时段，以备异议时替换
 
-### Step 3: 创建评审群聊
+**记录以下信息：**
+- 推荐时段：日期、开始时间、结束时间、星期几
+- 备选时段列表（如评委对推荐时段有异议时使用）
+
+### Step 3: 创建评审群聊 & 拉入 bot
 
 使用 `im +chat-create` 创建群聊（`--as user`，因为 bot 无法看到用户）：
 
@@ -163,132 +168,122 @@ lark-cli im chat.members create \
 ```
 
 - app_id 通过 `lark-cli config show` 获取
-- bot 进群后，后续所有消息（Step 4/5/5.5/7）均可用 `--as bot` 发送
+- bot 进群后，后续所有消息发送和已读状态查询均可用 `--as bot`
 - 如果缺少 scope，运行 `lark-cli auth login --scope "im:chat.members:write_only"` 授权
 
-### Step 4: 发送邀请卡片（展示用）+ 引导文字回复
+### Step 4: 群内发送述职通知
 
-**重要限制：lark-cli 事件总线不支持 `card.action.trigger`（飞书卡片按钮回调），卡片按钮点击会报 200671 错误。因此，卡片仅用于美观展示，投票通过评委在群内文字回复收集。**
-
-发送展示卡片（`--msg-type interactive --content`），**不包含 action 按钮**，改为文字引导：
+向群内发送一条通知消息，告知推荐时段并征询异议。**不再使用多选项投票卡片**，改为直接推荐一个最优时段。
 
 ```bash
 lark-cli im +messages-send \
   --chat-id 'oc_xxx' \
   --as bot \
-  --msg-type interactive \
-  --content '{
-    "config": {"wide_screen_mode": true},
-    "header": {
-      "title": {"tag": "plain_text", "content": "晋升述职投票 - {姓名}（{部门}）"},
-      "template": "blue"
-    },
-    "elements": [
-      {"tag": "div", "text": {"tag": "lark_md", "content": "请为 **{姓名}** 的晋升述职选择合适的时间段，以下为经协调后的候选时段（45分钟/场）："}},
-      {"tag": "hr"},
-      {"tag": "div", "text": {"tag": "lark_md", "content": "**候选时段**\n1️⃣ {日期1} {时间1}\n2️⃣ {日期2} {时间2}\n3️⃣ {日期3} {时间3}"}},
-      {"tag": "hr"},
-      {"tag": "div", "text": {"tag": "lark_md", "content": "**参与方式**\n📍 线下（推荐）| 💻 线上（飞书会议）\n\n线下城市可选：北京 / 上海 / 宜宾 / 杭州"}},
-      {"tag": "hr"},
-      {"tag": "div", "text": {"tag": "lark_md", "content": "**👆 请直接在群里回复您的选择，格式示例：**\n> 1 线下 北京\n\n表示选择第1个时段、线下参会、在北京。"}}
-    ]
-  }'
+  --markdown $'各位评审好，诚邀各位作为 **{姓名}** 同学（{部门}）述职评审嘉宾，参与此次述职。\n\n看了大家的日程，本次述职会时间暂定：\n\n**{日期}（周X）{开始时间}-{结束时间}**\n\n如果大家时间有冲突请及时反馈，我们及时调整～'
 ```
 
-**投票回复解析规则：**
-- 评委回复格式：`{时段编号} {线上|线下} {城市（可选）}`
-- 示例："1 线下 北京"、"2 线上"、"3 线下 上海"
-- 如果评委只回复了时段没回复方式，发追问消息
+**记录发送后返回的 `message_id`（om_ 开头）**，Step 5 查已读状态需要。
 
-发送后立即启动**事件监听**自动跟踪回复（见 Step 5）。
+**同时发送一条补充信息，说明参与方式偏好：**
 
-### Step 5: 监听回复 & 多轮协调
+```bash
+lark-cli im +messages-send \
+  --chat-id 'oc_xxx' \
+  --as bot \
+  --markdown $'另外，请各位告知参会方式偏好：\n- 线下（推荐，可选城市：北京 / 上海 / 宜宾 / 杭州）\n- 线上（飞书会议）\n\n请直接在群里回复即可，如："线下 北京" 或 "线上"'
+```
 
-**启动后台事件监听（自动感知新消息，无需用户手动触发检查）：**
+### Step 5: 监听回复 & 检查已读状态
+
+发送通知后进入**等待与观察**阶段。核心逻辑：
+
+1. **有人提出时间冲突** → 用备选时段重新推荐，或重新查询空闲时段
+2. **所有评委已读且无异议回复** → 视为同意，直接进入 Step 6
+3. **部分评委未读** → 等待或发送提醒
+
+#### 5.1 启动事件监听（感知异议回复）
 
 ```bash
 lark-cli event consume im.message.receive_v1 --as bot \
-  --timeout 10m \
+  --timeout 30m \
   < <(tail -f /dev/null) \
   --jq 'select(.chat_id=="oc_xxx") | {sender: .sender_id, text: .content}'
 ```
 
 > `event consume` 的 stdin EOF 会触发退出，必须用 `< <(tail -f /dev/null)` 保持 stdin 打开。
-> 用 `--timeout` 限定最大监听时长。用 `--jq` 过滤目标群的消息。
 
-**备选：轮询群消息：**
+#### 5.2 检查消息已读状态
+
+定期轮询通知消息的已读情况：
 
 ```bash
-lark-cli im +chat-messages-list \
-  --chat-id 'oc_xxx' \
-  --as user \
-  --sort desc \
-  --page-size 50 \
+lark-cli im messages read_users \
+  --params '{"message_id":"<通知消息的message_id>","user_id_type":"open_id"}' \
+  --as bot \
   --format json
 ```
 
-**解析回复逻辑：**
-- 从消息内容中提取：评委姓名、选择的时段编号、参与方式（线上/线下）、城市
-- 统计每个时段的选择人数
-- 判断是否所有评委都已回复
+**返回字段说明：**
+- `items[]` 数组包含所有已读用户的 `user_id` 和 `timestamp`
+- 将已读 open_id 与评委 open_id 列表比对，得出谁已读、谁未读
 
-**如果全部回复且有时段被多人选择：**
-- 选择人数最多的时段
-- 如有并列，优先选最早的时间
+#### 5.3 异议处理
 
-**如果未全部回复或时间冲突，发送跟进消息（展示卡片 + 文字引导）：**
+**如果评委回复了时间冲突（如"这个时间不行"、"有冲突"、"换个时间"等）：**
 
-```bash
-lark-cli im +messages-send \
-  --chat-id 'oc_xxx' \
-  --as bot \
-  --msg-type interactive \
-  --content '{
-    "config": {"wide_screen_mode": true},
-    "header": {"title": {"tag": "plain_text", "content": "投票跟进"}, "template": "orange"},
-    "elements": [
-      {"tag": "div", "text": {"tag": "lark_md", "content": "感谢已回复的评委！还有 **{N}** 位尚未回复。\n\n当前各时段选择情况：\n- 时段1：{N1} 人\n- 时段2：{N2} 人\n- 时段3：{N3} 人\n\n请尽快在群内回复您的选择，如：1 线下北京"}}
-    ]
-  }'
-```
-
-**如果需要缩小范围（第二轮），发送新卡片：**
+1. 从备选时段中选择下一个推荐
+2. 在群内发送调整通知：
 
 ```bash
 lark-cli im +messages-send \
   --chat-id 'oc_xxx' \
   --as bot \
-  --msg-type interactive \
-  --content '{
-    "config": {"wide_screen_mode": true},
-    "header": {"title": {"tag": "plain_text", "content": "最终选择 - 晋升述职"}, "template": "green"},
-    "elements": [
-      {"tag": "div", "text": {"tag": "lark_md", "content": "根据大家的反馈，以下两个时段可行度最高，请做最终选择：\n\n**A.** {日期1} {时间1}\n**B.** {日期2} {时间2}\n\n请回复 A 或 B，并附上参与方式（如：A 线上）"}}
-    ]
-  }'
+  --markdown $'收到反馈，调整述职时间：\n\n**新时间：{新日期}（周X）{新开始时间}-{新结束时间}**\n\n如仍有冲突请告知～'
 ```
 
-重复此步骤直到达成共识。每轮都告知用户当前进展。
+3. 记录新消息的 `message_id`，重新进入 Step 5 监听循环
 
-### Step 5.5: 群内确认最终方案
+**如果所有备选时段都有冲突：**
 
-在投票达成共识后、预定会议室和创建日程之前，**必须**在群内发送确认消息：
+```bash
+lark-cli calendar +suggestion \
+  --attendee-ids 'ou_xxx,ou_yyy,ou_zzz' \
+  --duration-minutes 45 \
+  --start '{扩展搜索范围}' \
+  --end '{扩展搜索范围}' \
+  --timezone 'Asia/Shanghai' \
+  --as user \
+  --format json
+```
+
+重新推荐并通知。
+
+#### 5.4 已读默认同意判定
+
+**判定条件（满足以下任一即可进入 Step 6）：**
+
+- **条件 A：** 所有评委都已读通知消息，且在合理等待时间（如 5-10 分钟）后无人提出异议
+- **条件 B：** 超过设定超时时间（默认 30 分钟），即使部分评委未读，也不再等待，向用户（HR）汇报情况后继续推进
+- **条件 C：** 评委回复了参与方式（如"线下 北京"）但未对时间提出异议，视为同意
+
+**发送超时提醒（如需要）：**
 
 ```bash
 lark-cli im +messages-send \
   --chat-id 'oc_xxx' \
   --as bot \
-  --markdown $'根据大家的投票，最终确定如下，请各位确认：\n\n**时间：** {日期}（周X）{时间}\n\n**参与方式：**\n- {评委1}：线下 {城市}\n- {评委2}：线上\n- {评委3}：线下 {城市}\n\n如无异议，我将预定会议室并发送日程邀请。请回复"确认"或提出调整意见，谢谢！'
+  --markdown $'友情提醒：{姓名} 的晋升述职时间暂定 **{日期}（周X）{时间}**，如时间有冲突请尽快反馈哦～'
 ```
 
-**确认规则：**
-- 等待所有评委回复"确认"后，再进入 Step 6 和 Step 7
-- 如果有人提出调整，重新协调并再次确认
-- 使用事件监听或 `+chat-messages-list` 检查确认状态
+**向用户（HR）汇报决策：**
+
+在进入 Step 6 之前，简要告知用户当前状态，如：
+- "所有评委已读且无异议，准备创建日程"
+- "评委 A 和 B 已读并同意，评委 C 未读但已超时 30 分钟，是否继续？"
 
 ### Step 6: 预定会议室
 
-当有评委选择线下参与时，需要预定会议室。
+当有评委选择线下参与（或默认推荐线下）时，需要预定会议室。
 
 **查找可用会议室：**
 
@@ -311,7 +306,7 @@ lark-cli calendar +room-find \
 - 从返回结果中选择第一个可用的会议室
 - 记录会议室 ID（omm_ 开头）
 
-### Step 7: 创建日历日程
+### Step 7: 创建日历日程 & 群内最终通知
 
 ```bash
 lark-cli calendar +create \
@@ -330,13 +325,13 @@ lark-cli calendar +create \
 - 会议室 ID（omm_），如有线下参与者
 - 如果多城市都有线下参与者，每个城市各预定一个会议室
 
-**在群内发送最终确认：**
+**在群内发送最终通知：**
 
 ```bash
 lark-cli im +messages-send \
   --chat-id 'oc_xxx' \
   --as bot \
-  --markdown $'**述职评审已确认！**\n\n时间：{日期}（周X）{时间}\n地点：{会议室名称/线上}\n\n评委及参与方式：\n- {评委1}：线下 {城市}\n- {评委2}：线上\n- {评委3}：线下 {城市}\n\n日程邀请已发送，请各位查收日历。感谢大家的支持！'
+  --markdown $'**述职评审安排已确认！**\n\n时间：{日期}（周X）{时间}\n地点：{会议室名称/线上}\n\n评委及参与方式：\n- {评委1}：线下 {城市}\n- {评委2}：线上\n- {评委3}：线下 {城市}\n\n日程邀请已发送，请各位查收日历。感谢大家的支持！'
 ```
 
 ## 异常处理
@@ -345,9 +340,13 @@ lark-cli im +messages-send \
 
 **无共同空闲时段：** 扩大搜索范围（更多天数），或建议用户指定特定日期。
 
+**所有评委均提出异议：** 重新查询更大范围的空闲时段，或请用户（HR）协调。
+
 **会议室全部被占：** 提示用户手动指定会议室，或建议换一个相近时段。
 
 **权限不足：** 运行 `lark-cli auth login --scope "<缺失scope>"` 补充权限。
+
+**消息已读查询失败：** `im messages read_users` 仅 bot 可查且仅支持 7 天内自己发的消息，确保使用 `--as bot` 且消息未超过 7 天。
 
 ## 批量处理
 
@@ -359,7 +358,7 @@ lark-cli im +messages-send \
 批量排期进度：
 - [x] 1/3 张三（技术部）— 已完成：6/17 15:00
 - [x] 2/3 陈七（产品部）— 已完成：6/18 10:00
-- [ ] 3/3 刘八（设计部）— 进行中：等待投票
+- [ ] 3/3 刘八（设计部）— 进行中：等待已读确认
 ```
 
 每完成一个述职人，向用户简要汇报：

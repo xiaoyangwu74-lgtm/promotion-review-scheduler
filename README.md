@@ -5,10 +5,10 @@
 ## 功能
 
 - 按姓名查找评委 open_id
-- 查询所有评委共同空闲时段，推荐 2-3 个候选
-- 自动创建评审群聊，发送展示卡片引导文字投票
-- 监听群内回复，自动统计投票结果
-- 多轮协调 + 群内确认，共识后自动预定会议室、创建日程
+- 查询所有评委共同空闲时段，智能推荐最优时段
+- 自动创建评审群聊，发送通知征询异议（已读未回复视为同意）
+- 有异议时自动调整时间并重新通知
+- 共识达成后自动预定会议室、创建日程
 - 支持批量安排多个述职人，完成后输出汇总报告
 
 ## 安装
@@ -44,7 +44,7 @@ lark-cli config init
 运行以下命令，按提示扫码授权：
 
 ```bash
-lark-cli auth login --scope "contact:user:search,im:chat:create,im:chat:update,im:chat.members:write_only,im:message.send,calendar:calendar.free_busy:read,calendar:calendar.event:create,calendar:calendar.room:read"
+lark-cli auth login --scope "contact:user:search,im:chat:create,im:chat:update,im:chat.members:write_only,im:message.send,im:message:readonly,calendar:calendar.free_busy:read,calendar:calendar.event:create,calendar:calendar.room:read"
 ```
 
 ### 4. 飞书开发者后台配置
@@ -77,19 +77,19 @@ lark-cli auth login --scope "contact:user:search,im:chat:create,im:chat:update,i
 
 ```
 Step 1  查找评委 open_id
-Step 2  查询共同空闲时段（2-3 个候选）
+Step 2  查询共同空闲时段，推荐最优 1 个时段
 Step 3  创建评审群聊 + 拉 bot 入群
-Step 4  发送展示卡片 + 引导文字回复投票
-Step 5  监听回复 & 多轮协调
-Step 5.5 群内确认最终方案
+Step 4  群内发送述职通知（推荐时段 + 征询异议）
+Step 5  监听回复 & 检查已读状态（异议处理 / 已读默认同意）
 Step 6  预定会议室（线下参与者）
-Step 7  创建日历日程 & 群内通知
+Step 7  创建日历日程 & 群内最终通知
 ```
 
 ## 已知限制
 
-- **卡片按钮不可用**：lark-cli 事件总线不支持 `card.action.trigger`，卡片按钮点击会报 200671 错误。本 Skill 使用展示卡片 + 文字回复的方案绕过此限制。
+- **已读状态仅限 bot 消息**：`im messages read_users` 仅 bot 可查且仅支持最近 7 天内 bot 自己发的消息。
 - **建群需用 user 身份**：bot 无法看到用户，建群必须用 `--as user`，建群后再把 bot 拉入群。
+- **卡片按钮不可用**：lark-cli 事件总线不支持 `card.action.trigger`，本 Skill 使用 markdown 文本通知，不使用交互卡片。
 
 ## 更新
 
